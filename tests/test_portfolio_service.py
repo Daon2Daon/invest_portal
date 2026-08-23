@@ -67,3 +67,41 @@ def test_build_allocation_null_class_is_기타():
     alloc = build_allocation([{"asset_class": None, "value_krw": 50.0}], 0.0, 50.0)
     assert alloc[0]["asset_class"] == "기타"
     assert alloc[0]["weight_pct"] == 100.0
+
+
+def test_aggregate_position_quote_failure_leaves_value_none_not_zero():
+    # 시세 조회 실패(current_price=None)를 0원으로 계상하면 평가액이 조용히 사라진다.
+    lots = [dict(quantity=7993, purchase_price=1420, fee=0)]
+    pos = aggregate_position(lots, current_price=None, fx_now=8.847)
+    assert pos["value_native"] is None
+    assert pos["value_krw"] is None
+    assert pos["profit_loss_native"] is None
+    assert pos["profit_loss_krw"] is None
+    assert pos["profit_loss_pct"] is None
+    # 원가는 시세와 무관하므로 그대로 산출된다.
+    assert pos["quantity"] == 7993
+    assert pos["cost_native"] == 7993 * 1420
+    assert pos["cost_krw"] == 7993 * 1420 * 8.847
+
+
+def test_aggregate_position_missing_fx_leaves_krw_none_not_zero():
+    lots = [dict(quantity=10, purchase_price=100, fee=0)]
+    pos = aggregate_position(lots, current_price=110, fx_now=None)
+    assert pos["cost_krw"] is None
+    assert pos["value_krw"] is None
+    assert pos["profit_loss_krw"] is None
+    # 자산 통화 기준 값은 환율과 무관하므로 그대로 산출된다.
+    assert pos["cost_native"] == 1000
+    assert pos["value_native"] == 1100
+    assert pos["profit_loss_native"] == 100
+    assert pos["profit_loss_pct"] == 10.0
+
+
+def test_build_allocation_skips_positions_without_value():
+    positions = [
+        {"asset_class": "주식", "value_krw": 600.0},
+        {"asset_class": "채권", "value_krw": None},   # 시세 실패 → 집계 제외
+    ]
+    alloc = build_allocation(positions, 0.0, 600.0)
+    assert [a["asset_class"] for a in alloc] == ["주식"]
+    assert alloc[0]["value_krw"] == 600.0

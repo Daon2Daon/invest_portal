@@ -148,7 +148,9 @@ export default function AssetDetail() {
       )}
       {hs && (
         <div className="text-sm text-muted">
-          수량 {hs.quantity} · 평단 {hs.avg_price.toLocaleString()} · 평가손익 <span className={hs.profit_loss_krw >= 0 ? "text-up" : "text-down"}>₩{krw(hs.profit_loss_krw)} ({hs.profit_loss_pct.toFixed(1)}%)</span>
+          수량 {hs.quantity} · 평단 {hs.avg_price.toLocaleString()} · 평가손익 {hs.profit_loss_krw == null || hs.profit_loss_pct == null
+            ? <span>—</span>
+            : <span className={hs.profit_loss_krw >= 0 ? "text-up" : "text-down"}>₩{krw(hs.profit_loss_krw)} ({hs.profit_loss_pct.toFixed(1)}%)</span>}
         </div>
       )}
 

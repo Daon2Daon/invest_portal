@@ -1,7 +1,17 @@
+import logging
+import time
 from datetime import date, timedelta
 import yfinance as yf
 from app.services.market.types import ResolvedAsset, Quote
 from app.services.market._num import finite
+
+_log = logging.getLogger(__name__)
+
+# Yahoo가 간헐적으로 특정 심볼에만 빈 응답·오류를 내는 사례가 있어(2621.T가 같은
+# 루프의 다른 심볼은 멀쩡한데 혼자 실패) 시세 조회만 짧게 재시도한다.
+# quote()는 asyncio.to_thread로 호출되므로 블로킹 sleep이어도 이벤트 루프를 막지 않는다.
+_QUOTE_ATTEMPTS = 3
+_QUOTE_RETRY_WAIT = 1.0   # 초
 
 # yfinance quoteType → 내부 asset_type
 _QUOTE_TYPE_MAP = {
@@ -29,6 +39,25 @@ def _candidate_symbols(ticker: str, market: str) -> list[str]:
             return [t]
         return [f"{t}.KS", f"{t}.KQ"]
     return [t]  # US (지수는 사용자가 ^ 포함해 입력)
+
+
+def _quote_from_history(hist, currency: str) -> Quote | None:
+    """일봉 DataFrame → Quote. 쓸 수 없는 응답(빈 값·비유한 종가)이면 None(재시도 대상)."""
+    if hist is None or hist.empty:
+        return None
+    close = hist["Close"]
+    price = finite(close.iloc[-1])
+    if price is None:
+        return None
+    change = change_pct = None
+    if len(close) >= 2:
+        prev = finite(close.iloc[-2])
+        if prev:
+            change = finite(price - prev)
+            change_pct = finite(change / prev * 100) if change is not None else None
+    vol = finite(hist["Volume"].iloc[-1]) if "Volume" in hist else None
+    return Quote(price=price, currency=currency, change=change,
+                 change_pct=change_pct, volume=vol, as_of=date.today(), status="ok")
 
 
 class YFinanceProvider:
@@ -67,25 +96,21 @@ class YFinanceProvider:
         return None
 
     def quote(self, fetch_symbol, currency, asset_type):
-        try:
-            hist = yf.Ticker(fetch_symbol).history(period="7d")
-            if hist is None or hist.empty:
-                return Quote(price=0.0, currency=currency, status="error")
-            close = hist["Close"]
-            price = finite(close.iloc[-1])
-            if price is None:
-                return Quote(price=0.0, currency=currency, status="error")
-            change = change_pct = None
-            if len(close) >= 2:
-                prev = finite(close.iloc[-2])
-                if prev:
-                    change = finite(price - prev)
-                    change_pct = finite(change / prev * 100) if change is not None else None
-            vol = finite(hist["Volume"].iloc[-1]) if "Volume" in hist else None
-            return Quote(price=price, currency=currency, change=change,
-                         change_pct=change_pct, volume=vol, as_of=date.today(), status="ok")
-        except Exception:
-            return Quote(price=0.0, currency=currency, status="error")
+        for attempt in range(_QUOTE_ATTEMPTS):
+            try:
+                hist = yf.Ticker(fetch_symbol).history(period="7d")
+            except Exception as e:   # noqa: BLE001 — 마지막 시도 실패만 error로 낸다
+                _log.info("시세 조회 예외 %s (%d/%d): %s",
+                          fetch_symbol, attempt + 1, _QUOTE_ATTEMPTS, e)
+                hist = None
+            q = _quote_from_history(hist, currency)
+            if q is not None:
+                return q
+            if attempt + 1 < _QUOTE_ATTEMPTS:
+                time.sleep(_QUOTE_RETRY_WAIT)
+        # 여기까지 오면 호출자가 평가액을 못 구한다. 조용히 0으로 넘기지 않고 남긴다.
+        _log.warning("시세 조회 실패 %s — %d회 시도 후 포기", fetch_symbol, _QUOTE_ATTEMPTS)
+        return Quote(price=0.0, currency=currency, status="error")
 
     def history(self, fetch_symbol, market, days):
         try:

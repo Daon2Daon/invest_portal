@@ -101,3 +101,56 @@ def test_resolve_kr_falls_back_to_kq(mock_ticker):
     assert r is not None
     assert r.fetch_symbol == "123456.KQ"
     assert r.currency == "KRW"
+
+
+# --- quote 재시도: 2621.T 등이 간헐적으로 빈 응답/예외를 내던 사례 대응 ---
+
+@patch("app.services.market.yfinance_provider._QUOTE_RETRY_WAIT", 0)
+@patch("app.services.market.yfinance_provider.yf.Ticker")
+def test_quote_retries_after_transient_exception(mock_ticker):
+    inst = MagicMock()
+    inst.history.side_effect = [RuntimeError("yahoo 5xx"), _fake_hist()]
+    mock_ticker.return_value = inst
+
+    q = YFinanceProvider().quote("2621.T", "JPY", "etf")
+    assert q.status == "ok"
+    assert q.price == 110.0
+    assert inst.history.call_count == 2
+
+
+@patch("app.services.market.yfinance_provider._QUOTE_RETRY_WAIT", 0)
+@patch("app.services.market.yfinance_provider.yf.Ticker")
+def test_quote_retries_after_empty_history(mock_ticker):
+    inst = MagicMock()
+    inst.history.side_effect = [pd.DataFrame(), _fake_hist()]
+    mock_ticker.return_value = inst
+
+    q = YFinanceProvider().quote("2621.T", "JPY", "etf")
+    assert q.status == "ok"
+    assert q.price == 110.0
+
+
+@patch("app.services.market.yfinance_provider._QUOTE_RETRY_WAIT", 0)
+@patch("app.services.market.yfinance_provider.yf.Ticker")
+def test_quote_gives_up_after_all_attempts(mock_ticker):
+    inst = MagicMock()
+    inst.history.return_value = pd.DataFrame()
+    mock_ticker.return_value = inst
+
+    q = YFinanceProvider().quote("2621.T", "JPY", "etf")
+    assert q.status == "error"
+    assert q.price == 0.0
+    assert inst.history.call_count == 3
+
+
+@patch("app.services.market.yfinance_provider._QUOTE_RETRY_WAIT", 0)
+@patch("app.services.market.yfinance_provider.yf.Ticker")
+def test_quote_does_not_retry_on_success(mock_ticker):
+    inst = MagicMock()
+    inst.history.return_value = _fake_hist()
+    mock_ticker.return_value = inst
+
+    q = YFinanceProvider().quote("NVDA", "USD", "stock")
+    assert q.status == "ok"
+    assert q.change == 10.0
+    assert inst.history.call_count == 1

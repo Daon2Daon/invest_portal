@@ -63,7 +63,8 @@ def concentration_signals(portfolio: dict, config: dict) -> list[dict]:
     if config.get("sig_concentration_asset"):
         thr = float(config.get("threshold_asset_pct", 30.0))
         for p in portfolio["positions"]:
-            if p["weight_pct"] >= thr:
+            # 시세·환율 조회 실패 종목은 비중을 못 구해 None → 판정 제외.
+            if p["weight_pct"] is not None and p["weight_pct"] >= thr:
                 out.append({"category": "concentration", "type": "종목 과중",
                             "name": f'{p["name"]}({p["ticker"]})',
                             "detail": f'{p["weight_pct"]:.1f}%'})

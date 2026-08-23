@@ -27,8 +27,18 @@ def pct_change(closes: list[float], periods: int) -> float | None:
     return (closes[-1] / prev - 1) * 100
 
 
-def _fmt(n: float) -> str:
-    return f"{n:,.0f}"
+_NO_PRICE = "(시세 없음)"
+
+
+def _fmt(n: float | None) -> str:
+    """시세·환율 조회 실패 종목은 값이 None이다. 0으로 보이면 LLM이 오독한다."""
+    return f"{n:,.0f}" if n is not None else _NO_PRICE
+
+
+def _pct(v: float | None, sign: bool = False) -> str:
+    if v is None:
+        return _NO_PRICE
+    return f"{v:+.1f}%" if sign else f"{v:.1f}%"
 
 
 def _ret(v: float | None) -> str:
@@ -64,7 +74,7 @@ def build_input_block(portfolio: dict, trend: list[dict],
         m1 = _ret(r.get("m1")) if r else "(이력 없음)"
         lines.append(
             f"| {p['name']}({p['ticker']}) | {p['asset_class']} | {_fmt(p['value_krw'])} | "
-            f"{p['weight_pct']:.1f}% | {p['profit_loss_pct']:+.1f}% | {w1} | {m1} |"
+            f"{_pct(p['weight_pct'])} | {_pct(p['profit_loss_pct'], sign=True)} | {w1} | {m1} |"
         )
     lines.append("")
 

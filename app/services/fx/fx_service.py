@@ -1,8 +1,11 @@
+import logging
 from datetime import date
 import yfinance as yf
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import ExchangeRate
+
+_log = logging.getLogger(__name__)
 
 # 기준통화 KRW. base 1단위당 KRW.
 _PAIRS = {"USD": "USDKRW=X", "JPY": "JPYKRW=X"}
@@ -18,7 +21,9 @@ async def refresh_rates(db: AsyncSession) -> None:
     for base, sym in _PAIRS.items():
         try:
             rate = _yf_rate(sym)
-        except Exception:
+        except Exception as e:   # noqa: BLE001 — 한 통화 실패가 나머지를 막지 않게
+            # 조용히 넘기면 get_rate_to_krw가 몇 주 묵은 행으로 폴백하는 걸 아무도 모른다.
+            _log.warning("환율 조회 실패 %s(%s): %s", base, sym, e)
             continue
         existing = (await db.execute(
             select(ExchangeRate).where(

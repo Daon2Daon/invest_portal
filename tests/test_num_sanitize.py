@@ -17,6 +17,7 @@ def test_finite_rejects_nan_inf_and_none():
     assert finite("x") is None
 
 
+@patch("app.services.market.yfinance_provider._QUOTE_RETRY_WAIT", 0)
 @patch("app.services.market.yfinance_provider.yf.Ticker")
 def test_yfinance_quote_nan_close_is_error(mock_ticker):
     inst = MagicMock()

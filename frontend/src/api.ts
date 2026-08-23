@@ -160,14 +160,17 @@ export interface ResolveResponse {
 export interface Position {
   asset_id: number; ticker: string; name: string; market: string; currency: string;
   asset_class: string;
-  quantity: number; avg_price: number; current_price: number;
-  cost_native: number; value_native: number; profit_loss_native: number;
-  cost_krw: number; value_krw: number; profit_loss_krw: number; profit_loss_pct: number;
-  weight_pct: number; price_status: string;
+  quantity: number; avg_price: number;
+  // 시세·환율 조회 실패 시 그에 의존하는 값은 null로 온다(0으로 계상하지 않는다).
+  current_price: number | null;
+  cost_native: number; value_native: number | null; profit_loss_native: number | null;
+  cost_krw: number | null; value_krw: number | null;
+  profit_loss_krw: number | null; profit_loss_pct: number | null;
+  weight_pct: number | null; price_status: string;
 }
 export interface CashPosition {
   id: number; currency: string; amount: number; label: string | null;
-  value_krw: number; weight_pct: number;
+  value_krw: number | null; weight_pct: number | null;
 }
 export interface AllocationSlice {
   asset_class: string; value_krw: number; weight_pct: number;
@@ -186,8 +189,8 @@ export interface WatchlistItem {
   price_status: string;
 }
 export interface HoldingSummary {
-  quantity: number; avg_price: number; value_krw: number;
-  profit_loss_krw: number; profit_loss_pct: number;
+  quantity: number; avg_price: number; value_krw: number | null;
+  profit_loss_krw: number | null; profit_loss_pct: number | null;
 }
 export interface AssetDetailOut {
   asset: {

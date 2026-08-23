@@ -90,3 +90,16 @@ def test_concentration_toggles_off():
     cfg = {"sig_concentration_asset": False, "sig_concentration_class": False,
            "threshold_asset_pct": 30.0, "threshold_class_pct": 60.0}
     assert ev.concentration_signals(portfolio, cfg) == []
+
+
+def test_concentration_skips_positions_without_weight():
+    # 시세·환율 조회 실패 종목은 weight_pct가 None이라 비중 판정 대상이 아니다.
+    portfolio = {
+        "positions": [{"ticker": "2621", "name": "JP채권", "weight_pct": None},
+                      {"ticker": "005930", "name": "삼성", "weight_pct": 62.0}],
+        "allocation": [],
+    }
+    cfg = {"sig_concentration_asset": True, "sig_concentration_class": False,
+           "threshold_asset_pct": 30.0, "threshold_class_pct": 60.0}
+    sigs = ev.concentration_signals(portfolio, cfg)
+    assert [s["name"] for s in sigs] == ["삼성(005930)"]

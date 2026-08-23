@@ -45,3 +45,19 @@ def test_build_input_block_no_history_fallback():
     }
     block = rd.build_input_block(portfolio, [], {9: None}, today="2026-06-21")
     assert "(이력 없음)" in block
+
+
+def test_build_input_block_marks_position_without_price():
+    # 시세 실패 종목은 값이 None으로 오므로 포맷이 깨지지 않고 표기로 대체돼야 한다.
+    portfolio = {
+        "summary": {"total_value_krw": 100.0, "total_cost_krw": 100.0,
+                    "total_profit_loss_krw": 0.0, "total_profit_loss_pct": 0.0,
+                    "total_cash_krw": 0.0},
+        "allocation": [],
+        "positions": [{"asset_id": 4, "ticker": "2621", "name": "JP채권",
+                       "asset_class": "채권", "value_krw": None, "weight_pct": None,
+                       "profit_loss_krw": None, "profit_loss_pct": None}],
+    }
+    block = rd.build_input_block(portfolio, [], {4: None}, today="2026-08-22")
+    assert "JP채권" in block
+    assert "(시세 없음)" in block

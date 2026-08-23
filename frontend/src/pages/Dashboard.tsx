@@ -5,6 +5,8 @@ import type { PortfolioOut, AlertRow } from "../api";
 import TrendChart from "../components/TrendChart";
 
 const krw = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 0 });
+// 시세·환율 조회 실패 행은 값이 null로 온다. 0으로 보이지 않게 "—"로 표시한다.
+const krwOrDash = (n: number | null) => (n == null ? "—" : `₩${krw(n)}`);
 
 export default function Dashboard() {
   const nav = useNavigate();
@@ -69,11 +71,13 @@ export default function Dashboard() {
               </td>
               <td>{p.asset_class}</td>
               <td>{p.quantity}</td><td>{p.avg_price.toLocaleString()}</td>
-              <td>{p.current_price.toLocaleString()}</td><td>₩{krw(p.value_krw)}</td>
-              <td className={p.profit_loss_krw >= 0 ? "text-up" : "text-down"}>
-                ₩{krw(p.profit_loss_krw)} ({p.profit_loss_pct.toFixed(1)}%)
+              <td>{p.current_price == null ? "—" : p.current_price.toLocaleString()}</td>
+              <td>{krwOrDash(p.value_krw)}</td>
+              <td className={(p.profit_loss_krw ?? 0) >= 0 ? "text-up" : "text-down"}>
+                {p.profit_loss_krw == null || p.profit_loss_pct == null ? "—"
+                  : `₩${krw(p.profit_loss_krw)} (${p.profit_loss_pct.toFixed(1)}%)`}
               </td>
-              <td>{p.weight_pct.toFixed(1)}%</td>
+              <td>{p.weight_pct == null ? "—" : `${p.weight_pct.toFixed(1)}%`}</td>
               <td>{p.price_status !== "ok" && <span className="text-amber-600">⚠{p.price_status}</span>}</td>
             </tr>
           ))}
@@ -92,7 +96,8 @@ export default function Dashboard() {
               {data.cash.map((c) => (
                 <tr key={c.id} className="border-b border-border">
                   <td className="py-2">{c.currency}</td><td>{c.amount.toLocaleString()}</td>
-                  <td>{c.label ?? "—"}</td><td>₩{krw(c.value_krw)}</td><td>{c.weight_pct.toFixed(1)}%</td>
+                  <td>{c.label ?? "—"}</td><td>{krwOrDash(c.value_krw)}</td>
+                  <td>{c.weight_pct == null ? "—" : `${c.weight_pct.toFixed(1)}%`}</td>
                 </tr>
               ))}
             </tbody>
